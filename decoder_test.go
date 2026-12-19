@@ -44,6 +44,23 @@ func TestDecodeIntegralNumbers(t *testing.T) {
 	}
 }
 
+func TestDecodeDataURL(t *testing.T) {
+	const input = `{"asset":{"version":"2.0"},"buffers":[{"byteLength":1,"uri":"data:application/gltf-buffer,0"}]}`
+	chunk := input + strings.Repeat(" ", -len(input)&3)
+	var glb bytes.Buffer
+	binary.Write(&glb, binary.LittleEndian, []uint32{glbHeaderMagic, 2, uint32(20 + len(chunk)), uint32(len(chunk)), glbChunkJSON})
+	glb.WriteString(chunk)
+	for _, r := range []io.Reader{strings.NewReader(input), &glb} {
+		var doc Document
+		if err := NewDecoderFS(r, fstest.MapFS{}).Decode(&doc); err != nil {
+			t.Fatal(err)
+		}
+		if b := doc.Buffers[0]; !b.IsEmbeddedResource() || string(b.Data) != "0" {
+			t.Errorf("unexpected buffer: %+v", b)
+		}
+	}
+}
+
 func TestOpen(t *testing.T) {
 	deep.FloatPrecision = 5
 	type args struct {
