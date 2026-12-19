@@ -13,6 +13,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -71,11 +72,83 @@ func (d *Decoder) Decode(doc *Document) error {
 		}
 	}
 	for i := externalBufferIndex; i < len(doc.Buffers); i++ {
+		if !isBinary && doc.Buffers[i].URI == "" {
+			// A JSON buffer without a URI has no resource to load.
+			if err := d.validateBuffer(doc.Buffers[i]); err != nil {
+				return err
+			}
+			continue
+		}
 		if err := d.decodeBuffer(doc.Buffers[i]); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// normalizeIntegers rewrites integral decimal and exponent numbers in already
+// validated JSON. encoding/json only accepts integer syntax for integer fields.
+func normalizeIntegers(data []byte) []byte {
+	var out []byte
+	last := 0
+	for i := 0; i < len(data); i++ {
+		if data[i] == '"' {
+			for i++; data[i] != '"'; i++ {
+				if data[i] == '\\' {
+					i++
+				}
+			}
+			continue
+		}
+		if data[i] < '0' || data[i] > '9' {
+			continue
+		}
+		start := i
+		for i+1 < len(data) && strings.ContainsRune("0123456789.eE+-", rune(data[i+1])) {
+			i++
+		}
+		num := data[start : i+1]
+		if bytes.IndexAny(num, ".eE") < 0 {
+			continue
+		}
+		if integer, ok := decimalInteger(string(num)); ok {
+			out = append(out, data[last:start]...)
+			out = append(out, integer...)
+			last = i + 1
+		}
+	}
+	if last == 0 {
+		return data
+	}
+	return append(out, data[last:]...)
+}
+
+// Work in decimal to avoid rounding a fractional value to an integer.
+func decimalInteger(num string) (string, bool) {
+	mantissa, exponent, _ := strings.Cut(num, "e")
+	if exponent == "" {
+		mantissa, exponent, _ = strings.Cut(num, "E")
+	}
+	whole, fraction, _ := strings.Cut(mantissa, ".")
+	digits := strings.TrimLeft(whole+fraction, "0")
+	if digits == "" {
+		return "0", true
+	}
+	var exp int64
+	if exponent != "" {
+		var err error
+		exp, err = strconv.ParseInt(exponent, 10, 32)
+		if err != nil {
+			return "", false
+		}
+	}
+	significant := strings.TrimRight(digits, "0")
+	zeros := exp - int64(len(fraction)) + int64(len(digits)-len(significant))
+	// Bound expansion to the width of a uint64; json checks the target range.
+	if zeros < 0 || int64(len(significant))+zeros > 20 {
+		return "", false
+	}
+	return significant + strings.Repeat("0", int(zeros)), true
 }
 
 func (d *Decoder) decodeDocument(doc *Document) (bool, error) {
@@ -199,8 +272,8 @@ func (d *Decoder) decodeBinaryBuffer(buffer *Buffer) error {
 }
 
 func (d *Decoder) validateBuffer(buffer *Buffer) error {
-	if buffer.ByteLength == 0 {
-		return errors.New("gltf: Invalid buffer.byteLength value = 0")
+	if buffer.ByteLength <= 0 {
+		return fmt.Errorf("gltf: Invalid buffer.byteLength value = %d", buffer.ByteLength)
 	}
 	return nil
 }

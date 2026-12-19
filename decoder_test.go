@@ -22,6 +22,28 @@ func readFile(path string) []byte {
 	return r
 }
 
+func TestDecodeIntegralNumbers(t *testing.T) {
+	const input = `{"asset":{"version":"2.0"},"buffers":[{"byteLength":1}],
+		"bufferViews":[{"buffer":0.0,"byteLength":1e0}],
+		"meshes":[{"primitives":[{"attributes":{"POSITION":10e-1},"mode":4.0}]}],
+		"nodes":[{"name":"1e0","children":[1.2E+1],"translation":[0.5,0,0]}]}`
+	var doc Document
+	if err := NewDecoderFS(strings.NewReader(input), fstest.MapFS{}).Decode(&doc); err != nil {
+		t.Fatal(err)
+	}
+	p, n := doc.Meshes[0].Primitives[0], doc.Nodes[0]
+	if doc.BufferViews[0].ByteLength != 1 || p.Attributes[POSITION] != 1 || p.Mode != PrimitiveTriangles ||
+		n.Name != "1e0" || n.Children[0] != 12 || n.Translation[0] != 0.5 {
+		t.Fatalf("unexpected values: %+v %+v %+v", doc.BufferViews[0], p, n)
+	}
+	for _, number := range []string{"1.00000000000000001", "1e-1", "1e100000000", "9223372036854775808.0", `"1e0"`} {
+		input := `{"asset":{"version":"2.0"},"scene":` + number + `}`
+		if err := NewDecoder(strings.NewReader(input)).Decode(&doc); err == nil {
+			t.Errorf("accepted scene index %s", number)
+		}
+	}
+}
+
 func TestOpen(t *testing.T) {
 	deep.FloatPrecision = 5
 	type args struct {
