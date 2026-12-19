@@ -247,7 +247,7 @@ func (doc *Document) UnmarshalJSON(data []byte) error {
 		return errors.New("gltf: asset is required")
 	}
 	var tmp alias
-	if err := json.Unmarshal(normalizeIntegers(data), &tmp); err != nil {
+	if err := json.Unmarshal(data, &tmp); err != nil {
 		return err
 	}
 	*doc = Document(tmp)
