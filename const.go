@@ -465,8 +465,8 @@ type glbHeader struct {
 }
 
 const (
-	mimetypeApplicationOctet      = "data:application/octet-stream;base64"
-	mimetypeApplicationGltfBuffer = "data:application/gltf-buffer;base64"
-	mimetypeImagePNG              = "data:image/png;base64"
-	mimetypeImageJPG              = "data:image/jpeg;base64"
+	mimetypeApplicationOctet      = "data:application/octet-stream"
+	mimetypeApplicationGltfBuffer = "data:application/gltf-buffer"
+	mimetypeImagePNG              = "data:image/png"
+	mimetypeImageJPG              = "data:image/jpeg"
 )

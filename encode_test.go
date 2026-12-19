@@ -290,6 +290,7 @@ func TestImage_MarshalData(t *testing.T) {
 		wantErr bool
 	}{
 		{"error", &Image{URI: "data:image/png;base64,_"}, []byte{}, true},
+		{"escaped", &Image{URI: "data:image/png,%89PNG"}, []byte("\x89PNG"), false},
 		{"external", &Image{URI: "http://web.com"}, []byte{}, false},
 		{"empty", &Image{URI: "data:image/png;base64,"}, []byte{}, false},
 		{"empty", &Image{URI: "data:image/jpeg;base64,"}, []byte{}, false},

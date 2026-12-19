@@ -93,6 +93,9 @@ func TestBuffer_marshalData(t *testing.T) {
 		wantErr bool
 	}{
 		{"error", &Buffer{URI: "data:application/octet-stream;base64,_"}, nil, true},
+		{"escaped", &Buffer{URI: "data:application/octet-stream,%00+,%FF"}, []byte{0, '+', ',', 255}, false},
+		{"invalid escape", &Buffer{URI: "data:application/gltf-buffer,%ZZ"}, nil, true},
+		{"escaped base64", &Buffer{URI: "data:application/gltf-buffer;base64,MA%3D%3D"}, []byte("0"), false},
 		{"external", &Buffer{URI: "http://web.com"}, nil, false},
 		{"empty", &Buffer{URI: "data:application/octet-stream;base64,"}, nil, false},
 		{"test", &Buffer{URI: "data:application/octet-stream;base64,TEST"}, []byte{76, 68, 147}, false},

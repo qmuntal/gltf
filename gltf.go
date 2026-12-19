@@ -3,6 +3,7 @@ package gltf
 import (
 	"encoding/base64"
 	"errors"
+	"net/url"
 	"strings"
 	"sync"
 )
@@ -120,34 +121,41 @@ type Buffer struct {
 
 // IsEmbeddedResource returns true if the buffer points to an embedded resource.
 func (b *Buffer) IsEmbeddedResource() bool {
-	return b.embeddedResourceMimetype() != ""
+	return isDataURI(b.URI, mimetypeApplicationOctet, mimetypeApplicationGltfBuffer)
 }
 
 // EmbeddedResource defines the buffer as an embedded resource and encodes the URI so it points to the the resource.
 func (b *Buffer) EmbeddedResource() {
-	b.URI = mimetypeApplicationOctet + "," + base64.StdEncoding.EncodeToString(b.Data)
+	b.URI = mimetypeApplicationOctet + ";base64," + base64.StdEncoding.EncodeToString(b.Data)
 }
 
-func (b *Buffer) embeddedResourceMimetype() string {
-	for _, mimetype := range [...]string{mimetypeApplicationOctet, mimetypeApplicationGltfBuffer} {
-		if strings.HasPrefix(b.URI, mimetype) {
-			return mimetype
-		}
+func isDataURI(uri, first, second string) bool {
+	header, _, _ := strings.Cut(uri, ",")
+	mediaType, _, _ := strings.Cut(header, ";")
+	return strings.EqualFold(mediaType, first) || strings.EqualFold(mediaType, second)
+}
+
+func decodeDataURI(uri string) ([]byte, error) {
+	header, payload, ok := strings.Cut(uri, ",")
+	if !ok {
+		return nil, errors.New("gltf: invalid data URI")
 	}
-	return ""
+	payload, err := url.PathUnescape(payload)
+	if err != nil {
+		return nil, err
+	}
+	if i := strings.LastIndexByte(header, ';'); i >= 0 && strings.EqualFold(header[i+1:], "base64") {
+		return base64.StdEncoding.DecodeString(payload)
+	}
+	return []byte(payload), nil
 }
 
 // marshalData decode the buffer from the URI. If the buffer is not en embedded resource the returned array will be empty.
 func (b *Buffer) marshalData() ([]byte, error) {
-	mimetype := b.embeddedResourceMimetype()
-	if mimetype == "" {
+	if !b.IsEmbeddedResource() {
 		return nil, nil
 	}
-	startPos := len(mimetype) + 1
-	if len(b.URI) < startPos || b.URI[len(mimetype)] != ',' {
-		return nil, errors.New("gltf: Invalid base64 content")
-	}
-	sl, err := base64.StdEncoding.DecodeString(b.URI[startPos:])
+	sl, err := decodeDataURI(b.URI)
 	if len(sl) == 0 || err != nil {
 		return nil, err
 	}
@@ -411,9 +419,9 @@ type Image struct {
 	BufferView *int       `json:"bufferView,omitempty"` // Use this instead of the image's uri property.
 }
 
-// IsEmbeddedResource returns true if the buffer points to an embedded resource.
+// IsEmbeddedResource returns true if the image points to an embedded resource.
 func (im *Image) IsEmbeddedResource() bool {
-	return strings.HasPrefix(im.URI, mimetypeImagePNG) || strings.HasPrefix(im.URI, mimetypeImageJPG)
+	return isDataURI(im.URI, mimetypeImagePNG, mimetypeImageJPG)
 }
 
 // MarshalData decode the image from the URI. If the image is not en embedded resource the returned array will be empty.
@@ -421,15 +429,11 @@ func (im *Image) MarshalData() ([]byte, error) {
 	if !im.IsEmbeddedResource() {
 		return []byte{}, nil
 	}
-	mimetype := mimetypeImagePNG
-	if strings.HasPrefix(im.URI, mimetypeImageJPG) {
-		mimetype = mimetypeImageJPG
+	data, err := decodeDataURI(im.URI)
+	if err != nil {
+		return []byte{}, err
 	}
-	startPos := len(mimetype) + 1
-	if len(im.URI) < startPos {
-		return []byte{}, errors.New("gltf: Invalid base64 content")
-	}
-	return base64.StdEncoding.DecodeString(im.URI[startPos:])
+	return data, nil
 }
 
 // An Animation keyframe.
