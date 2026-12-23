@@ -2,9 +2,14 @@ package gltf
 
 import "math"
 
-// NormalizeByte normalize a float32 into a int8
+func clamp(v float32, min, max float64) float64 {
+	return math.Min(math.Max(float64(v), min), max)
+}
+
+// NormalizeByte normalize a float32 into a int8.
+// Values outside of [-1, 1] are clamped.
 func NormalizeByte(v float32) int8 {
-	return int8(math.Round(float64(v) * 127))
+	return int8(math.Round(clamp(v, -1, 1) * 127))
 }
 
 // NormalizeByte denormalize a int8 into a float32
@@ -12,9 +17,10 @@ func DenormalizeByte(v int8) float32 {
 	return float32(math.Max(float64(v)/127, -1))
 }
 
-// NormalizeUbyte normalize a float32 into a uint8
+// NormalizeUbyte normalize a float32 into a uint8.
+// Values outside of [0, 1] are clamped.
 func NormalizeUbyte(v float32) uint8 {
-	return uint8(math.Round(float64(v) * 255))
+	return uint8(math.Round(clamp(v, 0, 1) * 255))
 }
 
 // DenormalizeUbyte denormalize a uint8 into a float32
@@ -22,9 +28,10 @@ func DenormalizeUbyte(v uint8) float32 {
 	return float32(v) / 255
 }
 
-// NormalizeShort normalize a float32 into a int16
+// NormalizeShort normalize a float32 into a int16.
+// Values outside of [-1, 1] are clamped.
 func NormalizeShort(v float32) int16 {
-	return int16(math.Round(float64(v) * 32767))
+	return int16(math.Round(clamp(v, -1, 1) * 32767))
 }
 
 // DenormalizeShort denormalize a int16 into a float32
@@ -32,9 +39,10 @@ func DenormalizeShort(v int16) float32 {
 	return float32(math.Max(float64(v)/32767, -1))
 }
 
-// NormalizeUshort normalize a float32 into a uint16
+// NormalizeUshort normalize a float32 into a uint16.
+// Values outside of [0, 1] are clamped.
 func NormalizeUshort(v float32) uint16 {
-	return uint16(math.Round(float64(v) * 65535))
+	return uint16(math.Round(clamp(v, 0, 1) * 65535))
 }
 
 // DenormalizeuShort denormalize a uint16 into a float32
