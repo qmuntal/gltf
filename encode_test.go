@@ -62,6 +62,41 @@ func saveMemoryIndent(doc *Document, asBinary bool) (*Decoder, error) {
 	return NewDecoderFS(buff, m), nil
 }
 
+// limitedWriter fails once more than n bytes have been written.
+type limitedWriter struct {
+	n int
+}
+
+func (w *limitedWriter) Write(p []byte) (int, error) {
+	if len(p) > w.n {
+		n := w.n
+		w.n = 0
+		return n, io.ErrShortWrite
+	}
+	w.n -= len(p)
+	return len(p), nil
+}
+
+func TestEncoder_Encode_AsBinary_WriteError(t *testing.T) {
+	docs := map[string]*Document{
+		"without buffer": {},
+		"with buffer":    {Buffers: []*Buffer{{ByteLength: 4, Data: []byte{1, 2, 3, 4}}}},
+	}
+	for name, doc := range docs {
+		t.Run(name, func(t *testing.T) {
+			buff := new(bytes.Buffer)
+			if err := NewEncoder(buff).Encode(doc); err != nil {
+				t.Fatal(err)
+			}
+			for n := 0; n < buff.Len(); n++ {
+				if err := NewEncoder(&limitedWriter{n}).Encode(doc); err == nil {
+					t.Errorf("Encoder.Encode() error = nil after %d of %d bytes", n, buff.Len())
+				}
+			}
+		})
+	}
+}
+
 func TestEncoder_Encode_AsBinary_WithoutBuffer(t *testing.T) {
 	doc := &Document{}
 	buff := new(bytes.Buffer)
