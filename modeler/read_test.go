@@ -802,6 +802,9 @@ func TestReadColor(t *testing.T) {
 		{"[4]float32", args{float32Bytes(0, 0.5, 1, 1), &gltf.Accessor{
 			BufferView: gltf.Index(0), Count: 1, Type: gltf.AccessorVec4, ComponentType: gltf.ComponentFloat,
 		}, nil}, [][4]uint8{{0, 128, 255, 255}}, false},
+		{"[4]float32-clamped", args{float32Bytes(-0.1, 0.5, 1.5, 1), &gltf.Accessor{
+			BufferView: gltf.Index(0), Count: 1, Type: gltf.AccessorVec4, ComponentType: gltf.ComponentFloat,
+		}, nil}, [][4]uint8{{0, 128, 255, 255}}, false},
 		{"[3]uint8", args{[]byte{1, 2, 3, 0}, &gltf.Accessor{
 			BufferView: gltf.Index(0), Count: 1, Type: gltf.AccessorVec3, ComponentType: gltf.ComponentUbyte, Normalized: true,
 		}, nil}, [][4]uint8{{1, 2, 3, 255}}, false},

@@ -23,6 +23,37 @@ func TestNormalize(t *testing.T) {
 	}
 }
 
+func TestNormalize_OutOfRange(t *testing.T) {
+	tests := []struct {
+		v          float32
+		wantByte   int8
+		wantUbyte  uint8
+		wantShort  int16
+		wantUshort uint16
+	}{
+		{-300, -127, 0, -32767, 0},
+		{-1.01, -127, 0, -32767, 0},
+		{-1, -127, 0, -32767, 0},
+		{1, 127, 255, 32767, 65535},
+		{1.01, 127, 255, 32767, 65535},
+		{300, 127, 255, 32767, 65535},
+	}
+	for _, tt := range tests {
+		if got := gltf.NormalizeByte(tt.v); got != tt.wantByte {
+			t.Errorf("NormalizeByte(%v) = %v, want %v", tt.v, got, tt.wantByte)
+		}
+		if got := gltf.NormalizeUbyte(tt.v); got != tt.wantUbyte {
+			t.Errorf("NormalizeUbyte(%v) = %v, want %v", tt.v, got, tt.wantUbyte)
+		}
+		if got := gltf.NormalizeShort(tt.v); got != tt.wantShort {
+			t.Errorf("NormalizeShort(%v) = %v, want %v", tt.v, got, tt.wantShort)
+		}
+		if got := gltf.NormalizeUshort(tt.v); got != tt.wantUshort {
+			t.Errorf("NormalizeUshort(%v) = %v, want %v", tt.v, got, tt.wantUshort)
+		}
+	}
+}
+
 func TestDenormalize(t *testing.T) {
 	if got := gltf.DenormalizeByte(3); math.Abs(float64(got)-0.0236) > 1e-4 {
 		t.Errorf("DenormalizeByte = %v, want %v", got, 0.0236)
