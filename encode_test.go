@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -62,7 +63,8 @@ func saveMemoryIndent(doc *Document, asBinary bool) (*Decoder, error) {
 	return NewDecoderFS(buff, m), nil
 }
 
-// limitedWriter fails once more than n bytes have been written.
+// limitedWriter fails the first write that goes over n bytes and accepts
+// everything after it, so an error that is ignored doesn't show up later.
 type limitedWriter struct {
 	n int
 }
@@ -70,7 +72,7 @@ type limitedWriter struct {
 func (w *limitedWriter) Write(p []byte) (int, error) {
 	if len(p) > w.n {
 		n := w.n
-		w.n = 0
+		w.n = math.MaxInt
 		return n, io.ErrShortWrite
 	}
 	w.n -= len(p)
